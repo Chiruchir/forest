@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Forest Analytics Dashboard</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+  <!-- Example font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --muted: #687182;
+      --sidebar-w: 300px;
+      --rightbar-w: 260px;
+      --radius: 12px;
+      --shadow: 0 6px 18px rgba(28,40,60,0.08);
+    }
+    html, body {
+      height:100%;
+      margin:0;
+      font-family:"Inter", sans-serif;
+      background: var(--bg);
+    }
+    .app {
+      display:grid;
+      grid-template-columns: var(--sidebar-w) 1fr var(--rightbar-w);
+      grid-template-rows:1fr;
+      gap:18px;
+      height:100vh;
+      padding:18px;
+      box-sizing:border-box;
+    }
+    .sidebar-left, .sidebar-right {
+      background: var(--panel);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:20px;
+      overflow-y:auto;
+    }
+    .sidebar-left h1 {
+      margin:0;
+      font-size:18px;
+      font-weight:700;
+    }
+    .sidebar-left p {
+      margin:0;
+      font-size:13px;
+      color: var(--muted);
+    }
+    .panel {
+      margin-top:20px;
+    }
+    .panel-header {
+      cursor: pointer;
+      padding: 6px 0;
+    }
+    .panel-header:hover {
+      color: #2c7be5;
+    }
+    .panel-content {
+      display: none;
+      padding-top: 6px;
+    }
+    .map-area {
+      position:relative;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    #map {
+      width:100%;
+      height:100%;
+    }
+    /* opacity control styling */
+    .opacity-control {
+      background: rgba(255,255,255,0.9);
+      padding:8px;
+      border-radius:8px;
+      font-size:12px;
+      box-shadow:0 2px 6px rgba(0,0,0,0.2);
+    }
+    .metric {
+      margin-bottom:20px;
+    }
+    .metric-label {
+      font-size:13px;
+      color: var(--muted);
+    }
+    .metric-value {
+      font-size:24px;
+      font-weight:700;
+      color:#222;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar-left">
+      <h1>Forest Analytics</h1>
+      <p>Single tree data and stand level data</p>
+
+      <!-- Species Panel -->
+      <div class="panel">
+        <div class="panel-header"><strong>Species distribution</strong></div>
+        <div class="panel-content">
+          <p>[Species chart/content here]</p>
+        </div>
+      </div>
+
+      <!-- Height Panel -->
+      <div class="panel">
+        <div class="panel-header"><strong>Height distribution</strong></div>
+        <div class="panel-content">
+          <p>[Height chart/content here]</p>
+        </div>
+      </div>
+
+      <!-- DBH Panel -->
+      <div class="panel">
+        <div class="panel-header"><strong>DBH distribution</strong></div>
+        <div class="panel-content">
+          <p>[DBH chart/content here]</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAP AREA -->
+    <main class="map-area">
+      <div id="map"></div>
+    </main>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside class="sidebar-right">
+      <div class="metric">
+        <div class="metric-label">Number of trees</div>
+        <div class="metric-value">4735</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- jQuery -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // 1. Initialize Map
+    var map = L.map('map').setView([20.5937, 78.9629], 7); // Center India
+
+    // 2. Add Base Map (OSM)
+    var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // 3. Forest Raster Layer (from GeoServer WMS)
+    var forestLayer = L.tileLayer.wms("http://localhost:8080/geoserver/forest_project/wms", {
+      layers: 'forest_project:6903402',  // your raster layer
+      format: 'image/png',
+      tiled: true,
+      minZoom: 5,
+      maxZoom: 28,
+      version: '1.1.0',
+      transparent: true,
+      attribution: "Forest Raster"
+    }).addTo(map);
+
+    // 4. Segmentation Layer (from GeoServer WMS)
+    var segmentationLayer = L.tileLayer.wms("http://localhost:8080/geoserver/forest_project/wms", {
+      layers: 'forest_project:wsms',     
+      styles: 'forest_segmentation',     
+      format: 'image/png',
+      transparent: true,
+      tiled: true,
+      minZoom: 5,
+      maxZoom: 28,
+      version: '1.1.0',
+      attribution: "Segmentation"
+    }).addTo(map);
+
+    // 5. Layer Controls
+    var baseMaps = { "OpenStreetMap": osm };
+    var overlayMaps = {
+      "Forest Raster": forestLayer,
+      "Segmentation": segmentationLayer
+    };
+    L.control.layers(baseMaps, overlayMaps).addTo(map);
+
+    // 6. Opacity Slider for Forest Raster
+    var opacityControl = L.control({position: 'topright'});
+    opacityControl.onAdd = function () {
+      var div = L.DomUtil.create('div', 'opacity-control');
+      div.innerHTML = '<label>Raster Opacity:</label><br><input id="opacity-slider" type="range" min="0" max="1" step="0.1" value="1">';
+      return div;
+    };
+    opacityControl.addTo(map);
+
+    document.addEventListener("input", function(e) {
+      if(e.target.id === "opacity-slider"){
+        forestLayer.setOpacity(e.target.value);
+      }
+    });
+
+    // 7. jQuery Panel Toggle
+    $(document).ready(function(){
+      $(".panel-header").on("click", function(){
+        $(this).next(".panel-content").slideToggle(300);
+      });
+    });
+  </script>
+</body>
+</html>
