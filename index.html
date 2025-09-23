@@ -4,13 +4,13 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Forest Analytics Dashboard</title>
+  <link rel="icon" href="Forest_png.png" type=" image/x-icon">
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 
   <!-- Example font -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-
   <style>
     :root {
       --bg: #f6f8fb;
@@ -104,7 +104,7 @@
     <!-- LEFT SIDEBAR -->
     <aside class="sidebar-left">
       <h1>Forest Analytics</h1>
-      <p>Single tree data and stand level data</p>
+      <p>Single tree data</p>
 
       <!-- Species Panel -->
       <div class="panel">
@@ -140,20 +140,22 @@
     <aside class="sidebar-right">
       <div class="metric">
         <div class="metric-label">Number of trees</div>
-        <div class="metric-value">4735</div>
+        <div class="metric-value">18067</div>
       </div>
     </aside>
   </div>
 
   <!-- jQuery -->
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="./lib/wms-capabilities.min.js"></script>
 
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
     // 1. Initialize Map
-    var map = L.map('map').setView([20.5937, 78.9629], 7); // Center India
+    var map = L.map('map').setView([20.5937, 78.9629], 5); // Center India
 
     // 2. Add Base Map (OSM)
     var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -163,7 +165,7 @@
 
     // 3. Forest Raster Layer (from GeoServer WMS)
     var forestLayer = L.tileLayer.wms("http://localhost:8080/geoserver/forest_project/wms", {
-      layers: 'forest_project:6903402',  // your raster layer
+      layers: 'forest_project:6943399',  // your raster layer
       format: 'image/png',
       tiled: true,
       minZoom: 5,
@@ -175,8 +177,8 @@
 
     // 4. Segmentation Layer (from GeoServer WMS)
     var segmentationLayer = L.tileLayer.wms("http://localhost:8080/geoserver/forest_project/wms", {
-      layers: 'forest_project:wsms',     
-      styles: 'forest_segmentation',     
+      layers: 'forest_project:trees_J',     
+      styles: 'trees_J',     
       format: 'image/png',
       transparent: true,
       tiled: true,
@@ -185,6 +187,19 @@
       version: '1.1.0',
       attribution: "Segmentation"
     }).addTo(map);
+    //Zoomtolayer
+    var wms_url = "http://localhost:8080/geoserver/wms?server=wms&version=1.1.1&request=GetCapabilities";
+    axios.get(wms_url).then(res => {
+       var json = new WMSCapabilities(res.data).toJSON()
+       const layers = json.Capability.Layer.Layer;
+       const layer = layers.filter(l => l.Name === 'forest_project:trees_J')[0];
+       const bbox = layer.LatLonBoundingBox;
+       console.log(bbox)
+       map.fitBounds([
+          [bbox[1], bbox[0]],
+          [bbox[3], bbox[2]]
+      ])
+    })
 
     // 5. Layer Controls
     var baseMaps = { "OpenStreetMap": osm };
